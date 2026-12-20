@@ -99,4 +99,22 @@ interface AppDao {
 
     @Query("UPDATE presets SET toWalletId = NULL WHERE toWalletId = :walletId")
     suspend fun clearToWalletFromPresets(walletId: Long)
+
+    @Query("SELECT * FROM presets")
+    suspend fun presetList(): List<Preset>
+
+    // Import: whole tables are replaced.
+    @Insert suspend fun insertWallets(wallets: List<Wallet>)
+    @Insert suspend fun insertCategories(categories: List<Category>)
+    @Insert suspend fun insertTransactions(transactions: List<Tx>)
+    @Insert suspend fun insertDepositoItems(items: List<DepositoItem>)
+    @Insert suspend fun insertDepositoEntries(entries: List<DepositoEntry>)
+    @Insert suspend fun insertPresets(presets: List<Preset>)
+
+    @Query("DELETE FROM wallets") suspend fun deleteAllWallets()
+    @Query("DELETE FROM categories") suspend fun deleteAllCategories()
+    @Query("DELETE FROM transactions") suspend fun deleteAllTransactions()
+    @Query("DELETE FROM deposito_items") suspend fun deleteAllDepositoItems()
+    @Query("DELETE FROM deposito_entries") suspend fun deleteAllDepositoEntries()
+    @Query("DELETE FROM presets") suspend fun deleteAllPresets()
 }

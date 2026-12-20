@@ -1,6 +1,8 @@
 package com.tracking.cashally.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -46,7 +48,14 @@ import com.tracking.cashally.data.Wallet
 import com.tracking.cashally.data.paletteColor
 import com.tracking.cashally.domain.formatRp
 
-private enum class SettingsPage { MAIN, WALLETS, CATEGORIES, PRESETS }
+private enum class SettingsPage { MAIN, WALLETS, CATEGORIES, PRESETS, BACKUP }
+
+private val EXCEL_TYPES = arrayOf(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    // Some file providers don't know the Excel type and report a generic one.
+    "application/octet-stream",
+    "application/zip",
+)
 
 @Composable
 fun SettingsScreen(vm: MainViewModel, onExport: () -> Unit, onEditPreset: (Preset?) -> Unit) {
@@ -58,6 +67,7 @@ fun SettingsScreen(vm: MainViewModel, onExport: () -> Unit, onEditPreset: (Prese
         SettingsPage.WALLETS -> WalletsPage(vm, onBack = { page = SettingsPage.MAIN })
         SettingsPage.CATEGORIES -> CategoriesPage(vm, onBack = { page = SettingsPage.MAIN })
         SettingsPage.PRESETS -> PresetsPage(vm, onEditPreset, onBack = { page = SettingsPage.MAIN })
+        SettingsPage.BACKUP -> BackupPage(vm, onBack = { page = SettingsPage.MAIN })
     }
 }
 
@@ -68,6 +78,10 @@ private fun MainPage(vm: MainViewModel, onExport: () -> Unit, onOpen: (SettingsP
     val presets by vm.presets.collectAsState()
     val transactions by vm.transactions.collectAsState()
     var confirmReset by remember { mutableStateOf(false) }
+    var confirmImport by remember { mutableStateOf(false) }
+    val openExcel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importExcel(uri)
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTitle("Settings")
@@ -75,7 +89,24 @@ private fun MainPage(vm: MainViewModel, onExport: () -> Unit, onOpen: (SettingsP
         SettingsRow("Categories", categories.size.toString()) { onOpen(SettingsPage.CATEGORIES) }
         SettingsRow("Presets", presets.size.toString()) { onOpen(SettingsPage.PRESETS) }
         SettingsRow("Export to Excel", "", onClick = onExport)
+        SettingsRow("Import from Excel", "") { confirmImport = true }
+        SettingsRow("Encrypted backup", "") { onOpen(SettingsPage.BACKUP) }
         SettingsRow("Reset transactions history", "${transactions.size}") { confirmReset = true }
+    }
+
+    if (confirmImport) {
+        ImportWarningDialog(
+            title = "Import from Excel?",
+            text = "Importing overwrites the data in the app: all ${transactions.size} transactions and every " +
+                "deposito are replaced by the ones in the file, and wallet starting balances are set from it. " +
+                "This can't be undone, so export a backup first if you might want the current data back.\n\n" +
+                "The file must have the same layout as the app's Excel export.",
+            onConfirm = {
+                confirmImport = false
+                openExcel.launch(EXCEL_TYPES)
+            },
+            onDismiss = { confirmImport = false },
+        )
     }
 
     if (confirmReset) {
@@ -110,7 +141,7 @@ private fun MainPage(vm: MainViewModel, onExport: () -> Unit, onOpen: (SettingsP
 }
 
 @Composable
-private fun SettingsRow(label: String, value: String, onClick: () -> Unit) {
+fun SettingsRow(label: String, value: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
